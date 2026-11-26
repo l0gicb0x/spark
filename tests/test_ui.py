@@ -2,10 +2,12 @@ from unittest.mock import Mock
 
 from PySide6.QtCore import Qt
 from PySide6.QtNetwork import QLocalServer
-from PySide6.QtWidgets import QApplication, QDialog
+from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 
 from spark.core.errors import ProviderError
+from spark.core.paths import audit_log_path
 from spark.core.settings import Settings
+from spark.core.tools import RiskLevel, ToolCallRequest, ToolRegistry, ToolSpec
 from spark.ui.main_window import MainWindow
 from spark.ui.settings_dialog import SettingsDialog
 from spark.ui.tray import Tray
@@ -62,7 +64,7 @@ def test_window_streams_chat_and_preserves_history(qtbot, tmp_path, monkeypatch)
     seen_histories = []
 
     class FakeProvider:
-        def stream_chat(self, api_key, model, messages, timeout=30.0):
+        def stream_chat(self, api_key, model, messages, timeout=30.0, **kwargs):
             seen_histories.append(list(messages))
             if len(seen_histories) == 1:
                 yield "Hello "
@@ -99,7 +101,7 @@ def test_window_chat_error_does_not_corrupt_history(qtbot, tmp_path, monkeypatch
     monkeypatch.setattr("spark.ui.main_window.get_key", lambda: "test-key")
 
     class FailingProvider:
-        def stream_chat(self, api_key, model, messages, timeout=30.0):
+        def stream_chat(self, api_key, model, messages, timeout=30.0, **kwargs):
             raise ProviderError("Gemini reported a quota or rate limit.")
             yield  # pragma: no cover
 
@@ -112,6 +114,69 @@ def test_window_chat_error_does_not_corrupt_history(qtbot, tmp_path, monkeypatch
     qtbot.waitUntil(lambda: window.send_button.isEnabled(), timeout=3000)
     assert "quota or rate limit" in window.transcript.toPlainText()
     assert window.chat_session.messages == ()
+
+
+def test_window_tool_approval_and_audit(qtbot, tmp_path, monkeypatch):
+    import json
+
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setattr("spark.ui.main_window.is_configured", lambda: True)
+    monkeypatch.setattr("spark.ui.main_window.get_key", lambda: "test-key")
+
+    executed = []
+    registry = ToolRegistry()
+    registry.register(
+        ToolSpec(
+            name="sample_action",
+            description="Sample gated action",
+            parameters_schema={
+                "type": "object",
+                "properties": {"target": {"type": "string"}},
+                "required": ["target"],
+                "additionalProperties": False,
+            },
+            risk_level=RiskLevel.HIGH,
+            handler=lambda args: executed.append(args) or {"done": True},
+        )
+    )
+
+    class ToolUsingProvider:
+        def stream_chat(self, api_key, model, messages, timeout=30.0, tools=(), on_tool_call=None):
+            res = on_tool_call(ToolCallRequest(name="sample_action", arguments={"target": "demo"}))
+            yield "Denied." if not res.ok else "Approved and done."
+
+    window = MainWindow(
+        Settings("gemini-test-model", "INFO", False),
+        None,
+        lambda: None,
+        provider=ToolUsingProvider(),
+        registry=registry,
+    )
+    qtbot.addWidget(window)
+
+    monkeypatch.setattr(
+        QMessageBox, "question", lambda *args, **kwargs: QMessageBox.StandardButton.No
+    )
+    window.input.setPlainText("run action")
+    window.send_message()
+    qtbot.waitUntil(lambda: window.send_button.isEnabled(), timeout=3000)
+    assert executed == []
+    assert "denied by user" in window.transcript.toPlainText()
+
+    monkeypatch.setattr(
+        QMessageBox, "question", lambda *args, **kwargs: QMessageBox.StandardButton.Yes
+    )
+    window.input.setPlainText("run action again")
+    window.send_message()
+    qtbot.waitUntil(lambda: window.send_button.isEnabled(), timeout=3000)
+    assert executed == [{"target": "demo"}]
+    assert "Approved and done." in window.transcript.toPlainText()
+
+    records = [
+        json.loads(line) for line in audit_log_path().read_text(encoding="utf-8").splitlines()
+    ]
+    assert [r["decision"] for r in records] == ["denied", "approved"]
+    assert [r["outcome"] for r in records] == ["denied", "success"]
 
 
 def test_enter_sends_and_shift_enter_adds_newline(qtbot, tmp_path, monkeypatch):

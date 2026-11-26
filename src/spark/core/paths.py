@@ -36,3 +36,7 @@ def logs_dir() -> Path:
 
 def log_path() -> Path:
     return logs_dir() / "spark.log"
+
+
+def audit_log_path() -> Path:
+    return logs_dir() / "tool_audit.jsonl"

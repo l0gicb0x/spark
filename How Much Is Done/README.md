@@ -3,8 +3,9 @@
 ## Assessment
 
 - **Phase 1 (Desktop Application Foundation):** **Complete and verified.**
-- **Phase 2 (Gemini Chat):** **Implemented and verified with offline automated tests** (`ChatSession`, `GeminiProvider.stream_chat`, `ChatStreamWorker`, `MainWindow` streaming & `/clear` history reset). Live desktop streaming chat can be tested interactively using your configured Gemini API key and model.
-- **Phase 3+:** **Not started.** Keep all follow-up work within Phase 2 until explicit written approval is given to begin Phase 3.
+- **Phase 2 (Gemini Chat):** **Complete and verified.**
+- **Phase 3 (Tool Framework and Safety):** **Implemented and verified with offline automated tests** (`ToolRegistry`, `ToolSpec`, `RiskLevel`, `validate_tool_arguments`, `AuditLogger`, `GeminiProvider` tool-calling loop, `ChatStreamWorker` approval-gated execution, `MainWindow` approval dialog). The built-in `get_spark_info` tool is registered.
+- **Phase 4+:** **Not started.** Keep all follow-up work within Phase 3 until explicit written approval is given to begin Phase 4.
 
 ---
 
@@ -25,6 +26,12 @@
 ---
 
 ## Verification History
+
+### 2026-11-26 — Phase 3 (Tool Framework and Safety) implementation & offline verification
+
+- **Implemented:** `src/spark/core/tools.py` (`ToolSpec`, `RiskLevel`, `ToolRegistry`, `validate_tool_arguments`, `create_default_registry`), `src/spark/core/audit.py` (`AuditLogger`), `src/spark/core/errors.py` (`ToolError`), `src/spark/core/paths.py` (`audit_log_path`), `GeminiProvider.stream_chat` tool-calling loop, `ChatStreamWorker` approval-gated execution, `MainWindow` `QMessageBox` approval dialog, and `docs/PHASE_3_SPEC.md`.
+- **Automated suite (`Python 3.12.10`):** `.\.venv312\Scripts\python.exe -m pytest -q` → `45 passed in 4.00s`.
+- **Lint:** `.\.venv312\Scripts\ruff.exe check .` → `All checks passed!`.
 
 ### 2026-11-26 — Phase 2 (Gemini Chat) implementation & offline verification
 

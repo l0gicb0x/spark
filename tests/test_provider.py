@@ -5,6 +5,7 @@ from google.genai import errors
 
 from spark.core.chat import ChatMessage
 from spark.core.errors import ProviderError
+from spark.core.tools import ToolCallRequest, ToolExecutionResult
 from spark.providers.gemini import ConnectionTestError, GeminiProvider, classify_exception
 
 
@@ -82,7 +83,11 @@ def test_stream_chat_validates_inputs():
 
 
 def test_stream_chat_yields_chunks_and_passes_history(monkeypatch):
-    chunks = [Mock(text="Hello "), Mock(text=""), Mock(text="world!")]
+    chunks = [
+        Mock(text="Hello ", function_calls=None),
+        Mock(text="", function_calls=None),
+        Mock(text="world!", function_calls=None),
+    ]
     models = Mock()
     models.generate_content_stream.return_value = iter(chunks)
     client = Mock(models=models)
@@ -103,7 +108,7 @@ def test_stream_chat_yields_chunks_and_passes_history(monkeypatch):
 
 def test_stream_chat_maps_empty_and_sdk_errors(monkeypatch):
     models = Mock()
-    models.generate_content_stream.return_value = iter([Mock(text="")])
+    models.generate_content_stream.return_value = iter([Mock(text="", function_calls=None)])
     client = Mock(models=models)
     monkeypatch.setattr("spark.providers.gemini.genai.Client", Mock(return_value=client))
 
@@ -113,3 +118,69 @@ def test_stream_chat_maps_empty_and_sdk_errors(monkeypatch):
     models.generate_content_stream.side_effect = errors.APIError(429, {"message": "limited"})
     with pytest.raises(ProviderError, match="quota or rate limit"):
         list(GeminiProvider().stream_chat("key", "model", [ChatMessage(role="user", text="hi")]))
+
+
+def test_stream_chat_executes_tool_calls_and_resumes(monkeypatch):
+    fc = Mock()
+    fc.name = "get_spark_info"
+    fc.args = {}
+    round_one = [Mock(text="", function_calls=[fc])]
+    round_two = [Mock(text="SPARK 0.1.0", function_calls=None)]
+    models = Mock()
+    models.generate_content_stream.side_effect = [iter(round_one), iter(round_two)]
+    client = Mock(models=models)
+    monkeypatch.setattr("spark.providers.gemini.genai.Client", Mock(return_value=client))
+
+    seen_requests = []
+
+    def on_tool(req: ToolCallRequest) -> ToolExecutionResult:
+        seen_requests.append(req)
+        return ToolExecutionResult(name=req.name, ok=True, output={"version": "0.1.0"})
+
+    chunks = list(
+        GeminiProvider().stream_chat(
+            "key",
+            "chosen-model",
+            [ChatMessage(role="user", text="What version?")],
+            tools=[
+                {
+                    "name": "get_spark_info",
+                    "description": "Info",
+                    "parameters_json_schema": {"type": "object", "properties": {}},
+                }
+            ],
+            on_tool_call=on_tool,
+        )
+    )
+    assert chunks == ["SPARK 0.1.0"]
+    assert seen_requests == [ToolCallRequest(name="get_spark_info", arguments={})]
+    assert models.generate_content_stream.call_count == 2
+
+
+def test_stream_chat_bounds_tool_rounds(monkeypatch):
+    fc = Mock()
+    fc.name = "loop_tool"
+    fc.args = {}
+    models = Mock()
+    models.generate_content_stream.side_effect = lambda **_kwargs: iter(
+        [Mock(text="", function_calls=[fc])]
+    )
+    client = Mock(models=models)
+    monkeypatch.setattr("spark.providers.gemini.genai.Client", Mock(return_value=client))
+
+    with pytest.raises(ProviderError, match="maximum tool-call rounds"):
+        list(
+            GeminiProvider().stream_chat(
+                "key",
+                "chosen-model",
+                [ChatMessage(role="user", text="loop")],
+                tools=[
+                    {
+                        "name": "loop_tool",
+                        "description": "Loop",
+                        "parameters_json_schema": {"type": "object", "properties": {}},
+                    }
+                ],
+                on_tool_call=lambda req: ToolExecutionResult(name=req.name, ok=True, output={}),
+            )
+        )

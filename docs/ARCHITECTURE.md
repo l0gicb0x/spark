@@ -33,19 +33,21 @@ src/spark/
     channels.py        # InputChannel / OutputChannel protocols + TextChannel
     chat.py            # In-memory ChatMessage and ChatSession history
     commands.py        # Local slash-command handler (no AI)
-    errors.py          # Typed boundary exceptions (ConfigError, SecretError, ProviderError, PathError)
+    errors.py          # Typed boundary exceptions (ConfigError, SecretError, ProviderError, PathError, ToolError)
     logging_setup.py   # Rotating file logger + SecretRedactionFilter
     paths.py           # %LOCALAPPDATA%\SPARK path resolution and creation
     secrets.py         # keyring wrapper for Windows Credential Manager
     settings.py        # Atomic JSON load/save, validation, corruption backup
+    tools.py           # Tool registry, ToolSpec, RiskLevel, JSON argument validation
+    audit.py           # Append-only JSONL tool audit logger with secret redaction
   providers/
-    base.py            # LLMProvider protocol (connection test + streaming chat)
-    gemini.py          # GeminiProvider connection test, streaming chat, and error classification
+    base.py            # LLMProvider protocol (connection test + streaming chat + tool calls)
+    gemini.py          # GeminiProvider connection test, streaming chat, tool-call loop, and error classification
   ui/
-    main_window.py     # Main transcript window, streaming chat, and multiline input
+    main_window.py     # Main transcript window, streaming chat, tool approval prompts, and multiline input
     settings_dialog.py # Settings form, masked key input, and Test connection action
     tray.py            # Runtime-drawn icon and system tray menu
-    workers.py         # QRunnable background workers (ConnectionWorker, ChatStreamWorker)
+    workers.py         # QRunnable background workers (ConnectionWorker, ChatStreamWorker with tool approval)
 tests/                 # Offline unit and pytest-qt UI tests
 docs/                  # Architecture, roadmap, and phase specifications
 ```
@@ -54,7 +56,7 @@ docs/                  # Architecture, roadmap, and phase specifications
 
 - **User data directory:** `%LOCALAPPDATA%\SPARK\` containing `settings.json` and `logs\spark.log` (rotating, 1 MB cap, 3 backups).
 - **Secrets:** Stored exclusively through `keyring` in Windows Credential Manager under service `SPARK` and username `gemini_api_key`.
-- **Redaction:** `SecretRedactionFilter` redacts the active key and common API-key patterns from log messages and exception tracebacks.
+- **Redaction:** `SecretRedactionFilter` redacts the active key and common API-key patterns from log messages, exception tracebacks, and tool audit records.
 
 ## Desktop Lifecycle
 

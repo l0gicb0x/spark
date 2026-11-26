@@ -1,10 +1,13 @@
-"""Text chat window with streaming Gemini conversation and local slash commands."""
+"""Text chat window with streaming Gemini conversation, local commands, and tool approvals."""
+
+import json
 
 from PySide6.QtCore import Qt, QThreadPool, Signal
 from PySide6.QtGui import QKeyEvent, QTextCursor
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QMainWindow,
+    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QTextBrowser,
@@ -13,13 +16,15 @@ from PySide6.QtWidgets import (
 )
 
 from spark import __version__
+from spark.core.audit import AuditLogger
 from spark.core.channels import TextChannel
 from spark.core.chat import ChatSession
 from spark.core.commands import CommandHandler
 from spark.core.logging_setup import configure_logging
-from spark.core.paths import log_path, settings_path
+from spark.core.paths import audit_log_path, log_path, settings_path
 from spark.core.secrets import get_key, is_configured
 from spark.core.settings import Settings, save_settings
+from spark.core.tools import ToolRegistry, create_default_registry
 from spark.providers.gemini import GeminiProvider
 from spark.ui.settings_dialog import SettingsDialog
 from spark.ui.tray import make_icon
@@ -40,12 +45,20 @@ class MessageInput(QPlainTextEdit):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, settings: Settings, logger, on_quit, provider=None):
+    def __init__(
+        self,
+        settings: Settings,
+        logger,
+        on_quit,
+        provider=None,
+        registry: ToolRegistry | None = None,
+    ):
         super().__init__()
         self.settings = settings
         self.logger = logger
         self.on_quit = on_quit
         self.provider = provider or GeminiProvider()
+        self.registry = registry if registry is not None else create_default_registry()
         self.tray_available = True
         self.chat_session = ChatSession()
         self.active_worker: ChatStreamWorker | None = None
@@ -138,6 +151,35 @@ class MainWindow(QMainWindow):
         self._stream_has_output = True
         self._insert_stream_text(piece)
 
+    def _on_tool_status(self, worker: ChatStreamWorker, status: str) -> None:
+        if worker is not self.active_worker:
+            return
+        prefix = "\n" if self._stream_has_output else ""
+        self._insert_stream_text(f"{prefix}[Tool] {status}\n")
+        self._stream_has_output = True
+
+    def _on_approval_requested(
+        self,
+        worker: ChatStreamWorker,
+        request_id: str,
+        tool_name: str,
+        risk_level: str,
+        arguments: dict,
+    ) -> None:
+        if worker is not self.active_worker:
+            worker.provide_approval(request_id, False)
+            return
+        args_text = json.dumps(arguments, indent=2, ensure_ascii=False)
+        answer = QMessageBox.question(
+            self,
+            "Tool Approval Required",
+            f"SPARK wants to run '{tool_name}' (risk: {risk_level}).\n\n"
+            f"Arguments:\n{args_text}\n\nAllow this action?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        worker.provide_approval(request_id, answer == QMessageBox.StandardButton.Yes)
+
     def _on_stream_finished(
         self, worker: ChatStreamWorker, user_text: str, full_reply: str
     ) -> None:
@@ -182,9 +224,25 @@ class MainWindow(QMainWindow):
         self.transcript.append("<b>SPARK</b><br>")
         self.send_button.setEnabled(False)
         pending_messages = self.chat_session.with_user_message(text)
-        worker = ChatStreamWorker(self.provider, key, model, pending_messages)
+        audit_logger = AuditLogger(audit_log_path(), secret=key)
+        worker = ChatStreamWorker(
+            self.provider,
+            key,
+            model,
+            pending_messages,
+            registry=self.registry,
+            audit_logger=audit_logger,
+        )
         self.active_worker = worker
         worker.signals.chunk.connect(lambda piece, w=worker: self._on_stream_chunk(w, piece))
+        worker.signals.tool_status.connect(
+            lambda status, w=worker: self._on_tool_status(w, status)
+        )
+        worker.signals.approval_requested.connect(
+            lambda rid, name, risk, args, w=worker: self._on_approval_requested(
+                w, rid, name, risk, args
+            )
+        )
         worker.signals.finished.connect(
             lambda full, w=worker, u=text: self._on_stream_finished(w, u, full)
         )

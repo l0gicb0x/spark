@@ -1,6 +1,7 @@
-"""Gemini connection test and streaming chat with categorized SDK errors."""
+"""Gemini connection test and streaming chat with categorized SDK errors and tool calling."""
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from typing import Any
 
 import httpx
 from google import genai
@@ -8,6 +9,9 @@ from google.genai import errors, types
 
 from spark.core.chat import ChatMessage
 from spark.core.errors import ProviderError
+from spark.core.tools import ToolCallRequest, ToolExecutionResult
+
+MAX_TOOL_ROUNDS = 5
 
 
 def classify_exception(exc: Exception) -> str:
@@ -85,8 +89,10 @@ class GeminiProvider:
         model: str,
         messages: Sequence[ChatMessage],
         timeout: float = 30.0,
+        tools: Sequence[dict[str, Any]] = (),
+        on_tool_call: Callable[[ToolCallRequest], ToolExecutionResult] | None = None,
     ) -> Iterator[str]:
-        """Stream text chunks for a conversation, mapping SDK errors to ProviderError."""
+        """Stream text chunks for a conversation, handling bounded tool-call rounds."""
         if not api_key:
             raise ProviderError("No Gemini API key is configured. Add one in Settings.")
         if not model.strip():
@@ -95,18 +101,62 @@ class GeminiProvider:
             )
         if not messages:
             raise ProviderError("Cannot send an empty conversation.")
-        contents = [
+        contents: list[types.Content] = [
             types.Content(role=message.role, parts=[types.Part.from_text(text=message.text)])
             for message in messages
         ]
+        config = None
+        if tools and on_tool_call is not None:
+            declarations = [types.FunctionDeclaration(**schema) for schema in tools]
+            config = types.GenerateContentConfig(
+                tools=[types.Tool(function_declarations=declarations)]
+            )
+
         yielded = False
         try:
             client = self._build_client(api_key, timeout)
-            for chunk in client.models.generate_content_stream(model=model, contents=contents):
-                text = getattr(chunk, "text", None)
-                if text:
-                    yielded = True
-                    yield text
+            for _round in range(MAX_TOOL_ROUNDS):
+                function_calls = []
+                stream = (
+                    client.models.generate_content_stream(
+                        model=model, contents=contents, config=config
+                    )
+                    if config is not None
+                    else client.models.generate_content_stream(model=model, contents=contents)
+                )
+                for chunk in stream:
+                    text = getattr(chunk, "text", None)
+                    if text:
+                        yielded = True
+                        yield text
+                    chunk_calls = getattr(chunk, "function_calls", None)
+                    if chunk_calls:
+                        function_calls.extend(chunk_calls)
+                if not function_calls or on_tool_call is None:
+                    break
+                contents.append(
+                    types.Content(
+                        role="model",
+                        parts=[
+                            types.Part.from_function_call(
+                                name=fc.name, args=dict(fc.args or {})
+                            )
+                            for fc in function_calls
+                        ],
+                    )
+                )
+                response_parts = []
+                for fc in function_calls:
+                    result = on_tool_call(
+                        ToolCallRequest(name=fc.name, arguments=dict(fc.args or {}))
+                    )
+                    payload = result.output if result.ok else {"error": result.error or "Failed"}
+                    response_parts.append(
+                        types.Part.from_function_response(name=result.name, response=payload)
+                    )
+                contents.append(types.Content(role="user", parts=response_parts))
+            else:
+                raise ProviderError("Gemini exceeded the maximum tool-call rounds.")
         except ProviderError:
             raise
         except Exception as exc:

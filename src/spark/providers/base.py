@@ -1,9 +1,10 @@
-"""Provider boundary supporting connection testing and streaming chat."""
+"""Provider boundary supporting connection testing, streaming chat, and tool calls."""
 
-from collections.abc import Iterator, Sequence
-from typing import Protocol
+from collections.abc import Callable, Iterator, Sequence
+from typing import Any, Protocol
 
 from spark.core.chat import ChatMessage
+from spark.core.tools import ToolCallRequest, ToolExecutionResult
 
 
 class LLMProvider(Protocol):
@@ -15,4 +16,6 @@ class LLMProvider(Protocol):
         model: str,
         messages: Sequence[ChatMessage],
         timeout: float = 30.0,
+        tools: Sequence[dict[str, Any]] = (),
+        on_tool_call: Callable[[ToolCallRequest], ToolExecutionResult] | None = None,
     ) -> Iterator[str]: ...

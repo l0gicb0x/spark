@@ -7,8 +7,9 @@ Desktop tools and automation are not implemented yet (planned for Phase 3 and be
 ## Status
 
 - **Phase 1 (Desktop Application Foundation):** Complete and verified.
-- **Phase 2 (Gemini Chat):** Implemented and verified with offline automated tests (`39 passed`, Ruff clean); live desktop streaming chat can be tested directly in the app.
-- **Phase 3+:** Not started; awaits explicit written approval.
+- **Phase 2 (Gemini Chat):** Complete and verified.
+- **Phase 3 (Tool Framework and Safety):** Implemented and verified with offline automated tests (`45 passed`, Ruff clean).
+- **Phase 4+:** Not started; awaits explicit written approval.
 
 See [How Much Is Done](How%20Much%20Is%20Done/README.md) for the full verification record.
 
@@ -57,9 +58,9 @@ ruff check .
 - **API key storage:** stored exclusively in Windows Credential Manager via `keyring` (`SPARK` / `gemini_api_key`), never written to `settings.json` or logs.
 - **Log redaction:** logging filters redact the stored API key and common API-key patterns. Do not paste secrets into ordinary chat messages.
 
-## Current Limitations (Phase 2)
+## Current Limitations (Phase 3)
 
-Phase 2 supports in-memory session chat with Gemini but does not persist chat history across restarts, execute tools, control applications, inspect the screen, browse the web, or support voice/audio. Gemini access depends on your API key, model availability, account, region, and network.
+Phase 3 provides the tool framework with risk-gated approval prompts and an audit log, but no concrete system tools are registered yet (open/switch apps, system info, clipboard). Chat history is in-memory only. Tool execution, desktop automation, screen capture, web browsing, persistent memory, and voice/audio remain in later phases.
 
 ## Documentation & Prompts
 
@@ -69,6 +70,7 @@ Phase 2 supports in-memory session chat with Gemini but does not persist chat hi
 | [Roadmap](docs/ROADMAP.md) | 10-phase roadmap and current phase status |
 | [Phase 1 Specification](docs/PHASE_1_SPEC.md) | Phase 1 deliverables, non-goals, and acceptance criteria |
 | [Phase 2 Specification](docs/PHASE_2_SPEC.md) | Phase 2 Gemini chat deliverables, non-goals, and acceptance criteria |
+| [Phase 3 Specification](docs/PHASE_3_SPEC.md) | Phase 3 tool framework deliverables, non-goals, and acceptance criteria |
 | [Changelog](CHANGELOG.md) | Version and change history |
 | [Progress & Verification](How%20Much%20Is%20Done/README.md) | Detailed Phase 1 verification log and desktop checklist |
 | [Progress Review Prompt](How%20Much%20Is%20Done/PROGRESS_REVIEW_PROMPT.md) | Reusable prompt for evidence-based progress audits |

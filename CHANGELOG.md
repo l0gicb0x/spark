@@ -4,6 +4,18 @@ All notable changes to Project SPARK are documented in this file.
 
 ## Unreleased
 
+### Added (Phase 3 - Tool Framework and Safety)
+
+- Core `ToolSpec`, `RiskLevel`, `ToolRegistry`, and `validate_tool_arguments` with JSON schema validation (`src/spark/core/tools.py`).
+- `ToolError` exception type (`src/spark/core/errors.py`).
+- `AuditLogger` writing redacted JSONL audit records to `%LOCALAPPDATA%\SPARK\logs\tool_audit.jsonl` (`src/spark/core/audit.py`).
+- `GeminiProvider.stream_chat` now accepts `tools` and `on_tool_call` for bounded function-calling rounds (max 5) (`src/spark/providers/gemini.py`).
+- `ChatStreamWorker` integrates tool registry, approval-gated execution, and audit logging (`src/spark/ui/workers.py`).
+- `MainWindow` approval dialog (`QMessageBox.question`) for medium/high-risk tool calls (`src/spark/ui/main_window.py`).
+- Built-in `get_spark_info` tool (low risk, auto-allowed).
+- Offline tests for registry, schema validation, audit redaction, provider tool-call loop/bounds, and UI approval deny/allow paths.
+- Phase 3 specification (`docs/PHASE_3_SPEC.md`) and updated roadmap, architecture, README, and changelog.
+
 ### Added (Phase 2 - Gemini Chat)
 
 - In-memory `ChatMessage` and `ChatSession` history (`src/spark/core/chat.py`).

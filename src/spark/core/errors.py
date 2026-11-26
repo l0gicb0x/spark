@@ -10,8 +10,12 @@ class SecretError(Exception):
 
 
 class ProviderError(Exception):
-    """A provider connection test failed with a user-actionable category."""
+    """A provider operation failed with a user-actionable category."""
 
 
 class PathError(Exception):
     """Application data locations are unavailable."""
+
+
+class ToolError(Exception):
+    """A tool registration, validation, or execution error occurred."""
