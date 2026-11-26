@@ -3,6 +3,7 @@ import logging
 
 import pytest
 
+from spark.core.chat import ChatMessage, ChatSession
 from spark.core.errors import ConfigError, PathError
 from spark.core.logging_setup import SecretRedactionFilter, configure_logging
 from spark.core.paths import data_dir, logs_dir
@@ -103,3 +104,24 @@ def test_exception_traceback_redacted(tmp_path):
     content = (tmp_path / "trace.log").read_text()
     assert "token-secret" not in content
     assert "[REDACTED]" in content
+
+
+def test_chat_session_history_lifecycle():
+    session = ChatSession()
+    pending = session.with_user_message("hello")
+    assert pending == [ChatMessage(role="user", text="hello")]
+    assert session.messages == ()
+
+    session.add_turn("hello", "hi there")
+    assert session.messages == (
+        ChatMessage(role="user", text="hello"),
+        ChatMessage(role="model", text="hi there"),
+    )
+    assert session.with_user_message("next") == [
+        ChatMessage(role="user", text="hello"),
+        ChatMessage(role="model", text="hi there"),
+        ChatMessage(role="user", text="next"),
+    ]
+
+    session.clear()
+    assert session.messages == ()

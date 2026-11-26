@@ -4,6 +4,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtNetwork import QLocalServer
 from PySide6.QtWidgets import QApplication, QDialog
 
+from spark.core.errors import ProviderError
 from spark.core.settings import Settings
 from spark.ui.main_window import MainWindow
 from spark.ui.settings_dialog import SettingsDialog
@@ -37,19 +38,86 @@ def test_window_send_and_help(qtbot, tmp_path, monkeypatch):
     assert "Commands:" in window.transcript.toPlainText()
 
 
-def test_window_shell_reply(qtbot, tmp_path, monkeypatch):
+def test_window_chat_requires_key_and_model(qtbot, tmp_path, monkeypatch):
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
-    monkeypatch.setattr("spark.ui.main_window.is_configured", lambda: True)
+    monkeypatch.setattr("spark.ui.main_window.is_configured", lambda: False)
+    monkeypatch.setattr("spark.ui.main_window.get_key", lambda: None)
     window = MainWindow(Settings("", "INFO", False), None, lambda: None)
     qtbot.addWidget(window)
     window.input.setPlainText("hello")
     window.send_message()
-    assert "AI chat arrives in Phase 2" in window.transcript.toPlainText()
+    assert "No Gemini API key is configured" in window.transcript.toPlainText()
+
+    monkeypatch.setattr("spark.ui.main_window.get_key", lambda: "test-key")
+    window.input.setPlainText("hello")
+    window.send_message()
+    assert "No Gemini model is configured" in window.transcript.toPlainText()
+
+
+def test_window_streams_chat_and_preserves_history(qtbot, tmp_path, monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setattr("spark.ui.main_window.is_configured", lambda: True)
+    monkeypatch.setattr("spark.ui.main_window.get_key", lambda: "test-key")
+
+    seen_histories = []
+
+    class FakeProvider:
+        def stream_chat(self, api_key, model, messages, timeout=30.0):
+            seen_histories.append(list(messages))
+            if len(seen_histories) == 1:
+                yield "Hello "
+                yield "world!"
+            else:
+                yield "Second reply."
+
+    window = MainWindow(
+        Settings("gemini-test-model", "INFO", False), None, lambda: None, provider=FakeProvider()
+    )
+    qtbot.addWidget(window)
+
+    window.input.setPlainText("Hi")
+    window.send_message()
+    qtbot.waitUntil(lambda: window.send_button.isEnabled(), timeout=3000)
+    assert "Hello world!" in window.transcript.toPlainText()
+    assert len(window.chat_session.messages) == 2
+
+    window.input.setPlainText("Follow up")
+    window.send_message()
+    qtbot.waitUntil(lambda: window.send_button.isEnabled(), timeout=3000)
+    assert "Second reply." in window.transcript.toPlainText()
+    assert [m.text for m in seen_histories[1]] == ["Hi", "Hello world!", "Follow up"]
+
+    window.input.setPlainText("/clear")
+    window.send_message()
+    assert window.chat_session.messages == ()
+    assert window.transcript.toPlainText() == ""
+
+
+def test_window_chat_error_does_not_corrupt_history(qtbot, tmp_path, monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setattr("spark.ui.main_window.is_configured", lambda: True)
+    monkeypatch.setattr("spark.ui.main_window.get_key", lambda: "test-key")
+
+    class FailingProvider:
+        def stream_chat(self, api_key, model, messages, timeout=30.0):
+            raise ProviderError("Gemini reported a quota or rate limit.")
+            yield  # pragma: no cover
+
+    window = MainWindow(
+        Settings("gemini-test-model", "INFO", False), None, lambda: None, provider=FailingProvider()
+    )
+    qtbot.addWidget(window)
+    window.input.setPlainText("Hi")
+    window.send_message()
+    qtbot.waitUntil(lambda: window.send_button.isEnabled(), timeout=3000)
+    assert "quota or rate limit" in window.transcript.toPlainText()
+    assert window.chat_session.messages == ()
 
 
 def test_enter_sends_and_shift_enter_adds_newline(qtbot, tmp_path, monkeypatch):
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     monkeypatch.setattr("spark.ui.main_window.is_configured", lambda: True)
+    monkeypatch.setattr("spark.ui.main_window.get_key", lambda: None)
     window = MainWindow(Settings("", "INFO", False), None, lambda: None)
     qtbot.addWidget(window)
     window.input.setFocus()

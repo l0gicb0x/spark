@@ -1,14 +1,16 @@
 # Project SPARK
 
-SPARK is a text-first Windows desktop assistant foundation built with Python and PySide6. Phase 1 delivers the Qt desktop shell, system tray controls, single-instance activation, local slash commands, validated JSON settings, Windows Credential Manager key storage, rotating redacted logs, and a Gemini connection test.
+SPARK is a text-first Windows desktop assistant built with Python and PySide6. It provides a Qt desktop shell, system tray controls, single-instance activation, local slash commands, validated JSON settings, Windows Credential Manager key storage, rotating redacted logs, Gemini connection testing, and streaming Gemini chat with session history.
 
-AI chat and desktop automation are not implemented yet (planned for Phase 2 and beyond).
+Desktop tools and automation are not implemented yet (planned for Phase 3 and beyond).
 
 ## Status
 
-**Phase 1 is complete and verified.** Automated tests, Ruff linting, Credential Manager CRUD, live Gemini connection testing, and visible Windows desktop acceptance checks are recorded in [How Much Is Done](How%20Much%20Is%20Done/README.md).
+- **Phase 1 (Desktop Application Foundation):** Complete and verified.
+- **Phase 2 (Gemini Chat):** Implemented and verified with offline automated tests (`39 passed`, Ruff clean); live desktop streaming chat can be tested directly in the app.
+- **Phase 3+:** Not started; awaits explicit written approval.
 
-Phase 2 (Gemini Chat) has not started and awaits explicit written approval.
+See [How Much Is Done](How%20Much%20Is%20Done/README.md) for the full verification record.
 
 ## Requirements
 
@@ -55,9 +57,9 @@ ruff check .
 - **API key storage:** stored exclusively in Windows Credential Manager via `keyring` (`SPARK` / `gemini_api_key`), never written to `settings.json` or logs.
 - **Log redaction:** logging filters redact the stored API key and common API-key patterns. Do not paste secrets into ordinary chat messages.
 
-## Current Limitations (Phase 1)
+## Current Limitations (Phase 2)
 
-Phase 1 does not answer ordinary messages with AI, retain conversation history, stream responses, execute tools, control applications, inspect the screen, browse the web, or support voice/audio. Gemini access depends on your API key, model availability, account, region, and network.
+Phase 2 supports in-memory session chat with Gemini but does not persist chat history across restarts, execute tools, control applications, inspect the screen, browse the web, or support voice/audio. Gemini access depends on your API key, model availability, account, region, and network.
 
 ## Documentation & Prompts
 
@@ -65,7 +67,8 @@ Phase 1 does not answer ordinary messages with AI, retain conversation history, 
 |---|---|
 | [Architecture](docs/ARCHITECTURE.md) | Layers, modules, data locations, and desktop lifecycle |
 | [Roadmap](docs/ROADMAP.md) | 10-phase roadmap and current phase status |
-| [Phase 1 Specification](docs/PHASE_1_SPEC.md) | Deliverables, non-goals, and acceptance criteria |
+| [Phase 1 Specification](docs/PHASE_1_SPEC.md) | Phase 1 deliverables, non-goals, and acceptance criteria |
+| [Phase 2 Specification](docs/PHASE_2_SPEC.md) | Phase 2 Gemini chat deliverables, non-goals, and acceptance criteria |
 | [Changelog](CHANGELOG.md) | Version and change history |
 | [Progress & Verification](How%20Much%20Is%20Done/README.md) | Detailed Phase 1 verification log and desktop checklist |
 | [Progress Review Prompt](How%20Much%20Is%20Done/PROGRESS_REVIEW_PROMPT.md) | Reusable prompt for evidence-based progress audits |

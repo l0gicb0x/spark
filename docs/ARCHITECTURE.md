@@ -17,7 +17,7 @@ Core design principles:
 - **Runtime:** Python 3.12 (64-bit), `src/` layout packaged with `pyproject.toml` (`setuptools==80.9.0`)
 - **UI & Lifecycle:** `PySide6==6.12.0`
 - **Secrets:** `keyring==25.7.0` (Windows Credential Manager)
-- **AI SDK:** `google-genai==2.34.0` (connection test only in Phase 1)
+- **AI SDK:** `google-genai==2.34.0` (connection test and streaming chat)
 - **Testing & Linting:** `pytest==9.2.0`, `pytest-qt==4.5.0`, `ruff==0.17.3`
 
 ## Layered Module Structure
@@ -31,6 +31,7 @@ src/spark/
   app.py               # QApplication setup, single-instance lock, tray, global error hook
   core/
     channels.py        # InputChannel / OutputChannel protocols + TextChannel
+    chat.py            # In-memory ChatMessage and ChatSession history
     commands.py        # Local slash-command handler (no AI)
     errors.py          # Typed boundary exceptions (ConfigError, SecretError, ProviderError, PathError)
     logging_setup.py   # Rotating file logger + SecretRedactionFilter
@@ -38,13 +39,13 @@ src/spark/
     secrets.py         # keyring wrapper for Windows Credential Manager
     settings.py        # Atomic JSON load/save, validation, corruption backup
   providers/
-    base.py            # LLMProvider protocol (connection test only in Phase 1)
-    gemini.py          # GeminiProvider connection test and exception classification
+    base.py            # LLMProvider protocol (connection test + streaming chat)
+    gemini.py          # GeminiProvider connection test, streaming chat, and error classification
   ui/
-    main_window.py     # Main transcript window and multiline input
+    main_window.py     # Main transcript window, streaming chat, and multiline input
     settings_dialog.py # Settings form, masked key input, and Test connection action
     tray.py            # Runtime-drawn icon and system tray menu
-    workers.py         # QRunnable background worker for non-blocking provider calls
+    workers.py         # QRunnable background workers (ConnectionWorker, ChatStreamWorker)
 tests/                 # Offline unit and pytest-qt UI tests
 docs/                  # Architecture, roadmap, and phase specifications
 ```

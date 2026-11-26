@@ -1,10 +1,10 @@
-# How Much Is Done: Project SPARK Phase 1
+# How Much Is Done: Project SPARK
 
 ## Assessment
 
-**Phase 1 is complete and verified.** All Phase 1 deliverables, automated tests, linting checks, Credential Manager CRUD checks, live Gemini connection tests, and visible Windows desktop acceptance checks are complete.
-
-**Phase 2 has not started.** Keep all follow-up work within Phase 1 until explicit written approval is given to begin Phase 2.
+- **Phase 1 (Desktop Application Foundation):** **Complete and verified.**
+- **Phase 2 (Gemini Chat):** **Implemented and verified with offline automated tests** (`ChatSession`, `GeminiProvider.stream_chat`, `ChatStreamWorker`, `MainWindow` streaming & `/clear` history reset). Live desktop streaming chat can be tested interactively using your configured Gemini API key and model.
+- **Phase 3+:** **Not started.** Keep all follow-up work within Phase 2 until explicit written approval is given to begin Phase 3.
 
 ---
 
@@ -26,7 +26,12 @@
 
 ## Verification History
 
-### 2026-11-26 — Test isolation & documentation organization
+### 2026-11-26 — Phase 2 (Gemini Chat) implementation & offline verification
+
+- **Implemented:** `src/spark/core/chat.py` (`ChatMessage`, `ChatSession`), `LLMProvider.stream_chat` and `GeminiProvider.stream_chat`, `ChatStreamWorker` (`src/spark/ui/workers.py`), `MainWindow` streaming chat & `/clear` history reset (`src/spark/ui/main_window.py`), and `docs/PHASE_2_SPEC.md`.
+- **Offline tests (`tests/test_core.py`, `tests/test_provider.py`, `tests/test_ui.py`):** Verified `ChatSession`, `GeminiProvider.stream_chat` (chunks, history conversion, empty/SDK error mapping), `MainWindow` missing key/model guidance, streaming + multi-turn history + `/clear`, and error isolation.
+
+### 2026-11-26 — Phase 1 test isolation & documentation organization
 
 - **UI test isolation fix:** Updated `tests/test_ui.py::test_settings_dialog_opens` to mock `spark.ui.settings_dialog.secrets.masked_key` so automated UI tests never touch the real Windows Credential Manager.
 - **Automated suite (`Python 3.12.10`):** `.\.venv312\Scripts\python.exe -m pytest -q` -> `33 passed in 16.17s`.

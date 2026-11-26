@@ -1,8 +1,13 @@
-"""Gemini connection test with categorized SDK errors."""
+"""Gemini connection test and streaming chat with categorized SDK errors."""
+
+from collections.abc import Iterator, Sequence
 
 import httpx
 from google import genai
 from google.genai import errors, types
+
+from spark.core.chat import ChatMessage
+from spark.core.errors import ProviderError
 
 
 def classify_exception(exc: Exception) -> str:
@@ -47,26 +52,64 @@ def classify_exception(exc: Exception) -> str:
         return "Gemini returned an unexpected error. See the log for details."
     if isinstance(exc, (ConnectionError, OSError, httpx.ConnectError, httpx.NetworkError)):
         return "Network unavailable. Check your connection and try again."
-    return "Gemini connection test failed unexpectedly. See the log for details."
+    return "Gemini request failed unexpectedly. See the log for details."
+
+
+class ConnectionTestError(ProviderError):
+    """A classified, safe-to-display connection test failure."""
 
 
 class GeminiProvider:
+    def _build_client(self, api_key: str, timeout: float) -> genai.Client:
+        http_options = types.HttpOptions(
+            timeout=int(timeout * 1000),
+            retry_options=types.HttpRetryOptions(attempts=1),
+        )
+        return genai.Client(api_key=api_key, http_options=http_options)
+
     def test_connection(self, api_key: str, model: str, timeout: float = 15.0) -> str:
         if not api_key:
             return "No Gemini API key is configured. Add one in Settings."
         if not model.strip():
             return "No Gemini model is configured. Set a model name in Settings first."
         try:
-            http_options = types.HttpOptions(
-                timeout=int(timeout * 1000),
-                retry_options=types.HttpRetryOptions(attempts=1),
-            )
-            client = genai.Client(api_key=api_key, http_options=http_options)
+            client = self._build_client(api_key, timeout)
             client.models.generate_content(model=model, contents="Reply with OK.")
             return "Gemini connection succeeded."
         except Exception as exc:
             raise ConnectionTestError(classify_exception(exc)) from exc
 
-
-class ConnectionTestError(Exception):
-    """A classified, safe-to-display connection test failure."""
+    def stream_chat(
+        self,
+        api_key: str,
+        model: str,
+        messages: Sequence[ChatMessage],
+        timeout: float = 30.0,
+    ) -> Iterator[str]:
+        """Stream text chunks for a conversation, mapping SDK errors to ProviderError."""
+        if not api_key:
+            raise ProviderError("No Gemini API key is configured. Add one in Settings.")
+        if not model.strip():
+            raise ProviderError(
+                "No Gemini model is configured. Set a model name in Settings first."
+            )
+        if not messages:
+            raise ProviderError("Cannot send an empty conversation.")
+        contents = [
+            types.Content(role=message.role, parts=[types.Part.from_text(text=message.text)])
+            for message in messages
+        ]
+        yielded = False
+        try:
+            client = self._build_client(api_key, timeout)
+            for chunk in client.models.generate_content_stream(model=model, contents=contents):
+                text = getattr(chunk, "text", None)
+                if text:
+                    yielded = True
+                    yield text
+        except ProviderError:
+            raise
+        except Exception as exc:
+            raise ProviderError(classify_exception(exc)) from exc
+        if not yielded:
+            raise ProviderError("Gemini returned an empty response. Try again.")

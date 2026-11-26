@@ -4,6 +4,17 @@ All notable changes to Project SPARK are documented in this file.
 
 ## Unreleased
 
+### Added (Phase 2 - Gemini Chat)
+
+- In-memory `ChatMessage` and `ChatSession` history (`src/spark/core/chat.py`).
+- `LLMProvider.stream_chat` and `GeminiProvider.stream_chat` using `google-genai` `generate_content_stream` with categorized error handling (`src/spark/providers/base.py`, `src/spark/providers/gemini.py`).
+- `ChatStreamWorker` with chunk/completion/failure signals and cancellation support (`src/spark/ui/workers.py`).
+- Streaming Gemini chat integration in `MainWindow` with session history, `/clear` history reset, concurrent-send guard, and missing-key/model guidance (`src/spark/ui/main_window.py`).
+- Offline unit and `pytest-qt` tests for `ChatSession`, `GeminiProvider.stream_chat`, and `MainWindow` streaming/error behavior.
+- Phase 2 specification (`docs/PHASE_2_SPEC.md`) and updated roadmap, architecture, and README documentation.
+
+### Fixed
+
 - Fixed `tests/test_ui.py::test_settings_dialog_opens` to mock `spark.ui.settings_dialog.secrets.masked_key` so automated UI tests never access Windows Credential Manager.
 - Reorganized and tightened project markdown documentation across `README.md`, `CHANGELOG.md`, `docs/`, and `How Much Is Done/`, and removed the duplicate untracked prompt copy (`Project Prompt/PROJECT_SPARK_FULL_PROMPT.txt`).
 
