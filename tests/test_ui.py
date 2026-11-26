@@ -78,6 +78,7 @@ def test_settings_dialog_opens(qtbot, tmp_path, monkeypatch):
     monkeypatch.setattr("spark.ui.main_window.is_configured", lambda: True)
     monkeypatch.setattr("spark.ui.main_window.configure_logging", lambda *args: None)
     monkeypatch.setattr("spark.ui.main_window.get_key", lambda: None)
+    monkeypatch.setattr("spark.ui.settings_dialog.secrets.masked_key", lambda: "Not configured")
     window = MainWindow(Settings("", "INFO", False), None, lambda: None)
     qtbot.addWidget(window)
     opened = []
