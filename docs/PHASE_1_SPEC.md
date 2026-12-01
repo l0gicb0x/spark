@@ -21,8 +21,8 @@
 ## Explicit Non-goals
 
 - Real AI conversation, streaming, or chat history (Phase 2)
-- Tool execution, UI automation, screen capture, clipboard history, or app launching (Phases 3–6)
-- Memory, routines, web search, or browser control (Phases 7–8)
+- Tool execution, UI automation, screen capture, clipboard history, or app launching (Phases 3Ã¢â‚¬â€œ6)
+- Memory, routines, web search, or browser control (Phases 7Ã¢â‚¬â€œ8)
 - Installers or `.exe` packaging (Phase 9)
 - Speech, audio, microphone input, or global hotkeys (Phase 10 / later)
 
@@ -40,4 +40,4 @@
 
 ---
 
-See [Architecture](ARCHITECTURE.md), [Roadmap](ROADMAP.md), and [Progress & Verification](../How%20Much%20Is%20Done/README.md).
+See [Architecture](ARCHITECTURE.md), [Roadmap](ROADMAP.md), and [Progress & Verification](progress/STATUS.md).

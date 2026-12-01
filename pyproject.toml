@@ -11,16 +11,25 @@ dependencies = [
   "google-genai==2.34.0",
   "keyring==25.7.0",
   "PySide6==6.12.0",
+  "PySide6-WebEngine==6.12.0.140",
+  "pywinauto==0.6.9",
+  "comtypes==1.5.0",
+  "pywin32==312",
+  "six==1.17.0",
 ]
 
 [project.optional-dependencies]
 dev = ["pytest==9.2.0", "pytest-qt==4.5.0", "ruff==0.17.3"]
+build = ["PyInstaller==6.22.3"]
 
 [project.scripts]
 spark = "spark.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+spark = ["ui/web_client/dist/*", "ui/web_client/dist/assets/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -13,7 +13,7 @@
 
 - Tool execution, JSON tool schemas, or approval prompts (Phase 3)
 - System tools, app launching, or clipboard history (Phase 4)
-- Windows UI Automation or screen capture (Phases 5–6)
+- Windows UI Automation or screen capture (Phases 5Ã¢â‚¬â€œ6)
 - Persistent cross-session memory or routines (Phase 7)
 - Web search or browser control (Phase 8)
 - Installers or `.exe` packaging (Phase 9)
@@ -29,4 +29,4 @@
 
 ---
 
-See [Architecture](ARCHITECTURE.md), [Roadmap](ROADMAP.md), and [Progress & Verification](../How%20Much%20Is%20Done/README.md).
+See [Architecture](ARCHITECTURE.md), [Roadmap](ROADMAP.md), and [Progress & Verification](progress/STATUS.md).

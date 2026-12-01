@@ -40,3 +40,11 @@ def log_path() -> Path:
 
 def audit_log_path() -> Path:
     return logs_dir() / "tool_audit.jsonl"
+
+
+def memories_path() -> Path:
+    return data_dir() / "memories.json"
+
+
+def routines_path() -> Path:
+    return data_dir() / "routines.json"

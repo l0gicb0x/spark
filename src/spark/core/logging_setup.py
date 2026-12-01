@@ -2,8 +2,11 @@
 
 import logging
 import re
+import threading
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
+
+from PySide6.QtCore import QtMsgType, qInstallMessageHandler
 
 KEY_PATTERN = re.compile(r"(?i)(AIza[0-9A-Za-z_-]{20,}|(?:api[_ -]?key\s*[=:]\s*)[^\s,;]+)")
 
@@ -40,3 +43,28 @@ def configure_logging(path: Path, level: str, secret: str | None = None) -> logg
     handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
     logger.addHandler(handler)
     return logger
+
+
+def install_runtime_exception_logging(logger: logging.Logger) -> None:
+    """Write uncaught thread errors and Qt messages to the redacted local log."""
+
+    def thread_exception(args: threading.ExceptHookArgs) -> None:
+        logger.critical(
+            "Unhandled exception in thread %s",
+            args.thread.name if args.thread else "unknown",
+            exc_info=(args.exc_type, args.exc_value, args.exc_traceback),
+        )
+
+    def qt_message(mode: QtMsgType, context, message: str) -> None:
+        levels = {
+            QtMsgType.QtDebugMsg: logging.DEBUG,
+            QtMsgType.QtInfoMsg: logging.INFO,
+            QtMsgType.QtWarningMsg: logging.WARNING,
+            QtMsgType.QtCriticalMsg: logging.ERROR,
+            QtMsgType.QtFatalMsg: logging.CRITICAL,
+        }
+        category = getattr(context, "category", "") or "default"
+        logger.log(levels.get(mode, logging.WARNING), "Qt[%s]: %s", category, message)
+
+    threading.excepthook = thread_exception
+    qInstallMessageHandler(qt_message)

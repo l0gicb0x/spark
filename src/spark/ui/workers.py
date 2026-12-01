@@ -49,6 +49,29 @@ class ConnectionWorker(QRunnable):
             self.signals.failed.emit(str(exc))
 
 
+class AudioTranscriptionWorker(QRunnable):
+    def __init__(self, provider, api_key: str, model: str, audio_bytes: bytes):
+        super().__init__()
+        self.provider = provider
+        self.api_key = api_key
+        self.model = model
+        self.audio_bytes = audio_bytes
+        self.signals = WorkerSignals()
+
+    @Slot()
+    def run(self) -> None:
+        try:
+            transcript = self.provider.transcribe_audio(
+                self.api_key,
+                self.model,
+                self.audio_bytes,
+            )
+            self.signals.finished.emit(transcript)
+        except Exception as exc:
+            logger.exception("Voice transcription worker failed")
+            self.signals.failed.emit(str(exc))
+
+
 class ChatStreamWorker(QRunnable):
     def __init__(
         self,
@@ -58,6 +81,7 @@ class ChatStreamWorker(QRunnable):
         messages,
         registry: ToolRegistry | None = None,
         audit_logger: AuditLogger | None = None,
+        enable_web_search: bool = False,
     ):
         super().__init__()
         self.provider = provider
@@ -66,6 +90,7 @@ class ChatStreamWorker(QRunnable):
         self.messages = list(messages)
         self.registry = registry
         self.audit_logger = audit_logger
+        self.enable_web_search = enable_web_search
         self.signals = ChatStreamSignals()
         self._cancelled = threading.Event()
         self._lock = threading.Lock()
@@ -99,6 +124,7 @@ class ChatStreamWorker(QRunnable):
             return ToolExecutionResult(
                 name=request.name, ok=False, output={}, error="No tool registry configured."
             )
+        spec = None
         try:
             spec = self.registry.get(request.name)
             validate_tool_arguments(spec.parameters_schema, request.arguments)
@@ -109,9 +135,7 @@ class ChatStreamWorker(QRunnable):
                     risk_level="unknown",
                     decision="invalid",
                     outcome="error",
-                    arguments=dict(request.arguments)
-                    if isinstance(request.arguments, dict)
-                    else {},
+                    arguments=self._audit_arguments(spec, request.arguments),
                     error=str(exc),
                 )
             )
@@ -138,7 +162,7 @@ class ChatStreamWorker(QRunnable):
                         risk_level=spec.risk_level.value,
                         decision="denied",
                         outcome="denied",
-                        arguments=dict(request.arguments),
+                        arguments=self._audit_arguments(spec, request.arguments),
                     )
                 )
                 if not self._cancelled.is_set():
@@ -158,7 +182,7 @@ class ChatStreamWorker(QRunnable):
                 risk_level=spec.risk_level.value,
                 decision=decision,
                 outcome="success" if result.ok else "error",
-                arguments=dict(request.arguments),
+                arguments=self._audit_arguments(spec, request.arguments),
                 error=result.error,
             )
         )
@@ -167,11 +191,25 @@ class ChatStreamWorker(QRunnable):
         )
         return result
 
+    @staticmethod
+    def _audit_arguments(spec, arguments: object) -> dict[str, Any]:
+        if not isinstance(arguments, dict):
+            return {}
+        safe = dict(arguments)
+        if spec is not None:
+            for field_name in spec.sensitive_fields:
+                if field_name in safe:
+                    safe[field_name] = "[REDACTED]"
+        return safe
+
     @Slot()
     def run(self) -> None:
         parts: list[str] = []
         try:
             kwargs: dict[str, Any] = {}
+            if self.enable_web_search:
+                self.signals.tool_status.emit("Searching the web and checking cited sources…")
+                kwargs["enable_web_search"] = True
             if self.registry is not None and self.registry.list_tools():
                 kwargs["tools"] = self.registry.schemas()
                 kwargs["on_tool_call"] = self._handle_tool_call

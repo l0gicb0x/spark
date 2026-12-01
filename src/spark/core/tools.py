@@ -27,6 +27,7 @@ class ToolSpec:
     parameters_schema: dict[str, Any]
     risk_level: RiskLevel
     handler: Callable[[dict[str, Any]], dict[str, Any]]
+    sensitive_fields: frozenset[str] = frozenset()
 
     @property
     def requires_approval(self) -> bool:

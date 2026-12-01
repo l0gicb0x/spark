@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon
 from spark import __version__
 from spark.core import secrets
 from spark.core.errors import SecretError
-from spark.core.logging_setup import configure_logging
+from spark.core.logging_setup import configure_logging, install_runtime_exception_logging
 from spark.core.paths import log_path, settings_path
 from spark.core.settings import load_settings, save_settings
 from spark.ui.main_window import MainWindow
@@ -54,13 +54,15 @@ def run() -> int:
         QMessageBox.critical(None, "SPARK", f"SPARK could not initialize its local data: {exc}")
         return 1
     try:
-        logger = configure_logging(log_path(), settings.log_level, secrets.get_key())
+        api_key = secrets.get_key()
+        logger = configure_logging(log_path(), settings.log_level, api_key)
     except SecretError as exc:
         QMessageBox.critical(None, "SPARK", str(exc))
         return 1
     except OSError as exc:
         QMessageBox.critical(None, "SPARK", f"SPARK could not open its log file: {exc}")
         return 1
+    install_runtime_exception_logging(logger)
 
     window = None
 
@@ -78,7 +80,11 @@ def run() -> int:
 
     sys.excepthook = exception_hook
     window = MainWindow(settings, logger, quit_app)
-    app.tray_icon = Tray(window, window.open_settings, quit_app, app)
+    window.tray_available = QSystemTrayIcon.isSystemTrayAvailable()
+    if window.tray_available:
+        app.tray_icon = Tray(window, window.open_settings, quit_app, app)
+    else:
+        logger.warning("System tray is unavailable; the main window will stay visible")
 
     def incoming():
         while server.hasPendingConnections():
@@ -100,12 +106,9 @@ def run() -> int:
             "Your settings file was corrupted. SPARK backed it up as settings.json.bad "
             "and restored defaults.",
         )
-    if settings.start_minimized and secrets.is_configured():
+    if settings.start_minimized and secrets.is_configured() and window.tray_available:
         window.hide()
     else:
         window.show()
-    if not QSystemTrayIcon.isSystemTrayAvailable():
-        logger.warning("System tray is unavailable; window close will exit SPARK")
-        window.tray_available = False
     logger.info("SPARK %s started", __version__)
     return app.exec()
