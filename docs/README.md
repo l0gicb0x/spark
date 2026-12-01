@@ -7,6 +7,7 @@ This folder contains the project plan, technical references, phase specification
 - [Project README](../README.md) — install, run, configure, and understand current capabilities.
 - [Project status and verification](progress/STATUS.md) — what is implemented and what still needs verification.
 - [Roadmap](ROADMAP.md) — phase order and planned work.
+- The roadmap covers the first 10 existing phases and 20 scoped future phases (11-30). The future phases are planning entries; their specifications will be written before implementation.
 - [Architecture](ARCHITECTURE.md) — application structure and data flow.
 
 ## Phase specifications

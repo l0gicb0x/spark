@@ -4,6 +4,10 @@ All notable changes to Project SPARK are documented in this file.
 
 ## Unreleased
 
+### Roadmap expansion
+
+- Added 20 scoped future phases (11-30), mapping the requested capabilities to incremental first versions, dependencies, and phase gates. These are planning entries only; implementation has not started.
+
 ### Phase 10: voice (initial output)
 
 - Added user-triggered **Read aloud** and **Stop** actions for completed assistant replies via Qt TextToSpeech. Speech input remains planned.

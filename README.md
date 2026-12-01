@@ -103,7 +103,7 @@ See the [documentation index](docs/README.md) for the project map, technical ref
 | Document | Purpose |
 |---|---|
 | [Architecture](docs/ARCHITECTURE.md) | Layers, modules, data locations, and desktop lifecycle |
-| [Roadmap](docs/ROADMAP.md) | 10-phase roadmap and current phase status |
+| [Roadmap](docs/ROADMAP.md) | 30-phase roadmap: completed foundation and 20 scoped future phases |
 | [Phase 1 Specification](docs/PHASE_1_SPEC.md) | Phase 1 deliverables, non-goals, and acceptance criteria |
 | [Phase 2 Specification](docs/PHASE_2_SPEC.md) | Phase 2 Gemini chat deliverables, non-goals, and acceptance criteria |
 | [Phase 3 Specification](docs/PHASE_3_SPEC.md) | Phase 3 tool framework deliverables, non-goals, and acceptance criteria |

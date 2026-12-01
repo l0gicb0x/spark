@@ -12,6 +12,7 @@
 - **Phase 8 (Web Research and Browser):** **Implemented; verification pending.** Explicit search grounding plus bounded accessible browser reading, approved URL opening, and approved link activation.
 - **Phase 9 (Packaging and Hardening):** **Implemented; verification pending.** PyInstaller produced the one-folder bundle; packaged launch, Inno Setup compilation, and install/uninstall behavior have not been checked.
 - **Phase 10 (Voice):** **Implemented; verification pending.** Includes user-triggered read-aloud, 60-second push-to-talk recording, a Gemini upload confirmation, and an editable transcript draft.
+- **Phases 11-30:** **Planned; not implemented.** See [Next 20 Phases](../ROADMAP.md#next-20-phases-11-30) for scoped first versions and phase gates.
 - **Cross-phase improvements:** Local file access and an explicit-request web-search prototype were added in response to Phase 6 feedback. They do not count as Phase 8 completion; see [cross-phase notes](../CROSS_PHASE_LOCAL_ACCESS_AND_WEB_SEARCH.md).
 
 ---
